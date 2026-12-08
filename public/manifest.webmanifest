@@ -1,0 +1,13 @@
+{
+  "name": "MTG Deckbuilder",
+  "short_name": "Deckbuilder",
+  "description": "Scan your Magic: The Gathering collection and build Commander decks from it.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#120e20",
+  "theme_color": "#1b1530",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
