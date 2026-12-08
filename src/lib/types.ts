@@ -98,5 +98,16 @@ export interface Deck {
   generated?: boolean;
 }
 
+/** A saved copy of a deck's card list from just before a change. */
+export interface DeckVersion {
+  id: string;
+  deckId: string;
+  at: number;
+  /** What the change was, e.g. "Removed Murder" or "Swapped Murder → Go for the Throat". */
+  summary: string;
+  /** The deck's cards before the change. */
+  cards: DeckCard[];
+}
+
 /** Commander Brackets (WotC, 2025): 1 Exhibition … 5 cEDH. */
 export type Bracket = 1 | 2 | 3 | 4 | 5;

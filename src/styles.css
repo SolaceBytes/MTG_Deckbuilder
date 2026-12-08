@@ -190,3 +190,26 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 0.5rem; }
   body, :root { background: #fff; }
   .primer { padding: 0; }
 }
+
+/* Card options menu */
+.menu { position: relative; }
+.menu-list {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 250px;
+  list-style: none; margin: 0; padding: 0.3rem; background: var(--panel-2);
+  border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.menu-list button { width: 100%; justify-content: flex-start; border: 0; background: transparent; padding: 0.55em 0.7em; font-size: 0.9rem; }
+.menu-list button:hover { background: var(--panel); }
+.menu-icon { width: 1.4em; display: inline-block; text-align: center; color: var(--muted); }
+.danger-text, .danger-text .menu-icon { color: var(--danger); }
+
+/* Swap dialog */
+.swap-list { list-style: none; padding: 0; margin: 0 0 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.swap-option { display: grid; grid-template-columns: 56px 1fr auto; gap: 0.7rem; align-items: center; }
+.swap-thumb .card-img { width: 56px; }
+
+/* History */
+.history { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.history > li { background: var(--panel-2); border-radius: 10px; padding: 0.6rem 0.8rem; }
+.history-list ul { columns: 220px; font-size: 0.85rem; padding-left: 1rem; margin: 0.4rem 0 0; }
+.history-list li.removed { color: var(--warn); }

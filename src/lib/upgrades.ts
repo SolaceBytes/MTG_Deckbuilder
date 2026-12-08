@@ -14,14 +14,14 @@ export interface UpgradeQuery {
   take: number;
 }
 
-const ROLE_QUERY: Partial<Record<Role, string>> = {
+export const ROLE_QUERY: Partial<Record<Role, string>> = {
   ramp: '(otag:ramp OR otag:mana-rock OR otag:mana-dork)',
   draw: '(otag:draw OR otag:card-advantage)',
   removal: '(otag:removal OR otag:spot-removal)',
   wipe: 'otag:board-wipe',
 };
 
-const THEME_QUERY: Record<string, string> = {
+export const THEME_QUERY: Record<string, string> = {
   tokens: 'otag:token-generator',
   counters: '(o:"+1/+1 counter" OR o:proliferate)',
   graveyard: '(otag:reanimate OR otag:self-mill OR o:"from your graveyard")',

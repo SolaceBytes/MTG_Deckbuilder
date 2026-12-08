@@ -2,13 +2,14 @@
 // use Settings → Backup to move data between the phone app and the website.
 
 import Dexie, { type Table } from 'dexie';
-import type { Card, CollectionEntry, Deck, Folder } from './types';
+import type { Card, CollectionEntry, Deck, DeckVersion, Folder } from './types';
 
 export class DeckbuilderDB extends Dexie {
   cards!: Table<Card, string>;
   folders!: Table<Folder, string>;
   entries!: Table<CollectionEntry, string>;
   decks!: Table<Deck, string>;
+  history!: Table<DeckVersion, string>;
 
   constructor() {
     super('mtg-deckbuilder');
@@ -18,6 +19,8 @@ export class DeckbuilderDB extends Dexie {
       entries: 'id, folderId, cardId, addedAt',
       decks: 'id, name, updatedAt',
     });
+    // v2: deck change log (a snapshot of the deck before each change).
+    this.version(2).stores({ history: 'id, deckId, at' });
   }
 }
 
@@ -108,6 +111,7 @@ export interface Backup {
   folders: Folder[];
   entries: CollectionEntry[];
   decks: Deck[];
+  history?: DeckVersion[];
 }
 
 export async function exportBackup(): Promise<Backup> {
@@ -119,15 +123,17 @@ export async function exportBackup(): Promise<Backup> {
     folders: await db.folders.toArray(),
     entries: await db.entries.toArray(),
     decks: await db.decks.toArray(),
+    history: await db.history.toArray(),
   };
 }
 
 export async function importBackup(data: Backup, mode: 'merge' | 'replace'): Promise<void> {
   if (data.app !== 'mtg-deckbuilder') throw new Error('This file is not a Deckbuilder backup.');
-  await db.transaction('rw', [db.cards, db.folders, db.entries, db.decks], async () => {
+  await db.transaction('rw', [db.cards, db.folders, db.entries, db.decks, db.history], async () => {
     if (mode === 'replace') {
-      await Promise.all([db.cards.clear(), db.folders.clear(), db.entries.clear(), db.decks.clear()]);
+      await Promise.all([db.cards.clear(), db.folders.clear(), db.entries.clear(), db.decks.clear(), db.history.clear()]);
     }
+    if (data.history) await db.history.bulkPut(data.history);
     await db.cards.bulkPut(data.cards);
     await db.folders.bulkPut(data.folders);
     await db.entries.bulkPut(data.entries);

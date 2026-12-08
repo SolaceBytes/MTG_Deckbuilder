@@ -3,13 +3,18 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, ownedCards, uid, type OwnedCard } from '../lib/db';
 import { BRACKETS } from '../lib/brackets';
-import { ROLE_LABEL, THEMES, primaryRole } from '../lib/analysis';
+import { ROLE_LABEL, THEMES, detectThemes, detectTribe, primaryRole } from '../lib/analysis';
+import { deckHistory, saveDeck, undoLast } from '../lib/history';
+import type { SwapContext, SwapOption } from '../lib/swaps';
+import { CardMenu, type MenuItem } from '../components/CardMenu';
+import { SwapModal } from '../components/SwapModal';
+import { HistoryModal } from '../components/HistoryModal';
 import { deckStats, roleSummary, type ResolvedCard } from '../lib/stats';
 import { deckArchidektText, deckArenaText, deckCsv, deckMoxfieldText } from '../lib/exporters';
 import { refreshUpgrades } from '../lib/deckService';
 import { nameMatches } from '../lib/scryfall';
 import { copyText, money, resolveDeck, shareOrDownload, slug } from '../lib/util';
-import type { Board, Bracket, Card, Deck, DeckCard } from '../lib/types';
+import type { Board, Bracket, Card, Deck, DeckCard, DeckVersion } from '../lib/types';
 import { BarChart, CardImage, CardSearch, ManaCost, Modal, useToast } from '../components/ui';
 
 const ARCHIDEKT_URL = 'https://archidekt.com/';
@@ -25,6 +30,9 @@ export default function DeckPage() {
   const [localQ, setLocalQ] = useState('');
   const [upgradeBusy, setUpgradeBusy] = useState(false);
   const [upgradeErr, setUpgradeErr] = useState('');
+  const [swapCtx, setSwapCtx] = useState<SwapContext | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const history = useLiveQuery(() => deckHistory(id), [id]) ?? [];
 
   useEffect(() => {
     if (deck) resolveDeck(deck).then(setResolved);
@@ -42,8 +50,9 @@ export default function DeckPage() {
   const commander = resolved.find((c) => c.board === 'commander');
   const identity = commander?.card.color_identity;
 
-  const save = (patch: Partial<Deck>) => db.decks.update(id, { ...patch, updatedAt: Date.now() });
-  const setCards = (cards: DeckCard[]) => save({ cards });
+  // Every change to the card list is logged in the deck history (see lib/history.ts).
+  const save = (patch: Partial<Deck>, summary?: string) => saveDeck(deck, patch, summary);
+  const setCards = (cards: DeckCard[], summary?: string) => save({ cards }, summary);
 
   const addCard = async (card: Card, board: Board = 'main') => {
     await db.cards.put(card);
@@ -71,8 +80,78 @@ export default function DeckPage() {
     toast.show(`Added ${card.name}`);
   };
 
-  const update = (dc: DeckCard, patch: Partial<DeckCard> | null) =>
-    setCards(patch === null ? deck.cards.filter((c) => c !== dc) : deck.cards.map((c) => (c === dc ? { ...c, ...patch } : c)));
+  const update = (dc: DeckCard, patch: Partial<DeckCard> | null, summary?: string) =>
+    setCards(patch === null ? deck.cards.filter((c) => c !== dc) : deck.cards.map((c) => (c === dc ? { ...c, ...patch } : c)), summary);
+
+  const remove = async (dc: DeckCard) => {
+    await update(dc, null, `Removed ${dc.name}`);
+    toast.show(`Removed ${dc.name} — use Undo to bring it back`);
+  };
+
+  const openSwaps = (c: ResolvedCard) => {
+    if (!commander) return toast.show('Choose a commander first');
+    const themes = deck.themes?.length ? THEMES.filter((t) => deck.themes!.includes(t.id)) : detectThemes(commander.card);
+    setSwapCtx({
+      target: c.card,
+      commander: commander.card,
+      themes,
+      tribe: detectTribe(commander.card),
+      bracket: deck.bracket ?? 2,
+      deckNames: new Set(deck.cards.map((x) => x.name)),
+      gameChangers: resolved.filter((x) => x.board !== 'maybe' && x.card.game_changer).length,
+    });
+  };
+
+  const doSwap = async (o: SwapOption) => {
+    if (!swapCtx) return;
+    const out = swapCtx.target.name;
+    await db.cards.put(o.card);
+    const role = primaryRole(o.card);
+    const cards = deck.cards.map((c) =>
+      c.name === out && c.board === 'main'
+        ? { cardId: o.card.id, name: o.card.name, quantity: 1, board: 'main' as const, category: role ? ROLE_LABEL[role] : c.category, missing: o.owned ? undefined : true }
+        : c,
+    );
+    await setCards(cards, `Swapped ${out} → ${o.card.name}`);
+    setSwapCtx(null);
+    toast.show(`Swapped in ${o.card.name}`);
+  };
+
+  const restore = async (v: DeckVersion, label = 'Restored version from') => {
+    await setCards(v.cards, `${label} ${new Date(v.at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })} (before "${v.summary}")`);
+    toast.show('Deck restored');
+  };
+
+  const undo = async () => {
+    const summary = await undoLast(deck);
+    if (summary) toast.show(`Undid: ${summary}`);
+  };
+
+  const copyName = async (name: string) => {
+    await copyText(name);
+    toast.show(`Copied "${name}"`);
+  };
+  const scryfallUrl = (name: string) => `https://scryfall.com/search?q=${encodeURIComponent(`!"${name}"`)}`;
+
+  const menuFor = (c: ResolvedCard, dc: DeckCard): MenuItem[] => {
+    const basic = /Basic/.test(c.card.type_line);
+    const items: MenuItem[] = [
+      { icon: '⎘', label: 'Copy card name', onSelect: () => copyName(c.name) },
+      { icon: '↗', label: 'View on Scryfall', onSelect: () => window.open(scryfallUrl(c.name), '_blank', 'noopener') },
+    ];
+    if (c.board === 'main' && !basic) items.push({ icon: '⇄', label: 'Find swaps for this card', onSelect: () => openSwaps(c) });
+    if (basic) {
+      items.push({ icon: '+', label: 'Add one more', onSelect: () => update(dc, { quantity: dc.quantity + 1 }, `${dc.name} ${dc.quantity} → ${dc.quantity + 1}`) });
+      if (dc.quantity > 1) items.push({ icon: '−', label: 'Remove one', onSelect: () => update(dc, { quantity: dc.quantity - 1 }, `${dc.name} ${dc.quantity} → ${dc.quantity - 1}`) });
+    }
+    items.push(
+      c.board === 'maybe'
+        ? { icon: '⤴', label: 'Move to main deck', onSelect: () => update(dc, { board: 'main' }, `Moved ${dc.name} to the deck`) }
+        : { icon: '⤵', label: 'Move to maybeboard (keep for later)', onSelect: () => update(dc, { board: 'maybe' }, `Moved ${dc.name} to the maybeboard`) },
+      { icon: '✕', label: basic && dc.quantity > 1 ? `Remove all ${dc.quantity} from deck` : 'Remove from deck', onSelect: () => remove(dc), danger: true },
+    );
+    return items;
+  };
 
   const applySwap = async (i: number) => {
     const u = deck.upgrades![i];
@@ -84,7 +163,7 @@ export default function DeckPage() {
     }
     const role = primaryRole(u.add);
     cards.push({ cardId: u.add.id, name: u.add.name, quantity: 1, board: 'main', category: role ? ROLE_LABEL[role] : 'Upgrades', missing: true });
-    await save({ cards, upgrades: deck.upgrades!.filter((_, j) => j !== i) });
+    await save({ cards, upgrades: deck.upgrades!.filter((_, j) => j !== i) }, `Upgrade: swapped ${u.cut ?? 'nothing'} → ${u.add.name}`);
     toast.show(`Swapped in ${u.add.name}`);
   };
 
@@ -153,6 +232,10 @@ export default function DeckPage() {
           </p>
         </div>
         <div className="row">
+          <button onClick={undo} disabled={!history.length} title={history[0] ? `Undo: ${history[0].summary}` : 'Nothing to undo'}>
+            ↶ Undo
+          </button>
+          <button onClick={() => setHistoryOpen(true)}>🕘 History ({history.length})</button>
           <Link className="button" to={`/deck/${id}/primer`}>
             📄 Primer
           </Link>
@@ -238,22 +321,7 @@ export default function DeckPage() {
                         {c.card.game_changer && <span className="tag">GC</span>}
                         <ManaCost cost={c.card.mana_cost} />
                         <span className="line-actions">
-                          {/Basic/.test(c.card.type_line) && (
-                            <>
-                              <button className="ghost small" onClick={() => update(dc, { quantity: dc.quantity + 1 })}>
-                                +
-                              </button>
-                              <button className="ghost small" onClick={() => update(dc, dc.quantity > 1 ? { quantity: dc.quantity - 1 } : null)}>
-                                −
-                              </button>
-                            </>
-                          )}
-                          <button className="ghost small" title="Move to maybeboard" onClick={() => update(dc, { board: 'maybe' })}>
-                            ⤵
-                          </button>
-                          <button className="ghost small" title="Remove" onClick={() => update(dc, null)}>
-                            ✕
-                          </button>
+                          <CardMenu items={menuFor(c, dc)} />
                         </span>
                       </li>
                     );
@@ -274,12 +342,7 @@ export default function DeckPage() {
                         {c.name}
                       </button>
                       <span className="line-actions">
-                        <button className="ghost small" onClick={() => update(dc, { board: 'main' })}>
-                          ⤴ Main
-                        </button>
-                        <button className="ghost small" onClick={() => update(dc, null)}>
-                          ✕
-                        </button>
+                        <CardMenu items={menuFor(c, dc)} />
                       </span>
                     </li>
                   );
@@ -367,6 +430,7 @@ export default function DeckPage() {
               onClick={async () => {
                 if (confirm(`Delete "${deck.name}"?`)) {
                   await db.decks.delete(id);
+                  await db.history.where('deckId').equals(id).delete();
                   nav('/decks');
                 }
               }}
@@ -392,6 +456,17 @@ export default function DeckPage() {
           </div>
         )}
       </Modal>
+      <SwapModal ctx={swapCtx} pool={owned} ownedNames={ownedNames} onSwap={doSwap} onClose={() => setSwapCtx(null)} />
+      <HistoryModal
+        deck={deck}
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        onRestore={(v) => restore(v).then(() => setHistoryOpen(false))}
+        onCopy={async (cards) => {
+          await copyText(cards.map((c) => `${c.quantity} ${c.name}`).join('\n'));
+          toast.show('Copied that version of the deck');
+        }}
+      />
       {toast.node}
     </div>
   );
