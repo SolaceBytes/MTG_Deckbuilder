@@ -11,6 +11,7 @@ import { decodeShare, parseShareData, shareCardsToDeckCards, type ShareData } fr
 import { deckStats, syntheticBasic, type ResolvedCard } from '../lib/stats';
 import { deckArchidektText, deckArenaText, deckMoxfieldText } from '../lib/exporters';
 import * as scryfall from '../lib/scryfall';
+import { playtestOnArchidekt } from '../lib/playtest';
 import { cloudEnabled } from '../lib/supabase';
 import { copyText, money } from '../lib/util';
 import { BarChart, CardImage, ManaCost, Modal, useToast } from '../components/ui';
@@ -136,6 +137,9 @@ export default function SharedDeckPage() {
           <div className="row wrap">
             <button className="primary" onClick={saveCopy} disabled={!cards}>
               ＋ Save to my decks
+            </button>
+            <button disabled={!cards} onClick={() => cards && playtestOnArchidekt(cards)}>
+              ▶ Playtest on Archidekt
             </button>
             <button disabled={!cards} onClick={() => cards && copyText(deckArchidektText(cards)).then(() => toast.show('Copied for Archidekt'))}>
               Copy for Archidekt

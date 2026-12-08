@@ -250,3 +250,23 @@ export function parseCsv(text: string): string[][] {
   }
   return rows.filter((r) => r.some((c) => c.trim()));
 }
+
+export const ARCHIDEKT_PLAYTEST_URL = 'https://archidekt.com/playtester-v2/sandbox';
+
+/**
+ * A link that opens the deck straight in Archidekt's playtester, no account or import needed.
+ * Same format EDHREC uses: `?format=3&deck=[{c:'c'|'m', f:0, q, u:<scryfall id>}]`
+ * (c = commander or main deck, f = foil, q = quantity, u = Scryfall printing id).
+ * Maybeboard cards are left out. `idFor` maps a card to its Scryfall id
+ * (basic lands added without a printing need one looked up first); cards without one are skipped.
+ */
+export function archidektPlaytestUrl(cards: ResolvedCard[], idFor: (c: ResolvedCard) => string | undefined = (c) => c.card.id): string {
+  const deck = cards
+    .filter((c) => c.board !== 'maybe')
+    .map((c) => ({ c: c.board === 'commander' ? 'c' : 'm', f: 0, q: c.quantity || 1, u: idFor(c) }))
+    .filter((e) => e.u && !e.u.startsWith('basic:'));
+  // Commander first, like EDHREC.
+  deck.sort((a, b) => (a.c === b.c ? 0 : a.c === 'c' ? -1 : 1));
+  const q = new URLSearchParams({ format: '3', deck: JSON.stringify(deck) });
+  return `${ARCHIDEKT_PLAYTEST_URL}?${q}`;
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   arenaName,
+  archidektPlaytestUrl,
   collectionArchidektCsv,
   collectionMoxfieldCsv,
   collectionText,
@@ -102,5 +103,28 @@ describe('primer', () => {
     expect(html).toContain('<h1>Meren Recursion</h1>');
     expect(html).toContain('<table>');
     expect(html).not.toContain('<script');
+  });
+});
+
+describe('Archidekt playtest link', () => {
+  const parse = (url: string) => {
+    const u = new URL(url);
+    return { base: `${u.origin}${u.pathname}`, format: u.searchParams.get('format'), deck: JSON.parse(u.searchParams.get('deck')!) };
+  };
+
+  it('opens the playtester with commander first, quantities and Scryfall ids, no maybeboard', () => {
+    const { base, format, deck: d } = parse(archidektPlaytestUrl([...deck].reverse(), (c) => (c.card.id.startsWith('basic:') ? 'forest-id' : c.card.id)));
+    expect(base).toBe('https://archidekt.com/playtester-v2/sandbox');
+    expect(format).toBe('3');
+    expect(d).toEqual([
+      { c: 'c', f: 0, q: 1, u: commanders.meren.id },
+      { c: 'm', f: 0, q: 12, u: 'forest-id' },
+      { c: 'm', f: 0, q: 1, u: sol.id },
+    ]);
+  });
+
+  it('leaves out cards with no Scryfall id', () => {
+    const { deck: d } = parse(archidektPlaytestUrl(deck));
+    expect(d.map((e: { u: string }) => e.u)).toEqual([commanders.meren.id, sol.id]);
   });
 });

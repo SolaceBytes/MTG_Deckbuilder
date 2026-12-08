@@ -12,13 +12,13 @@ import { HistoryModal } from '../components/HistoryModal';
 import { ShareModal } from '../components/ShareModal';
 import { deckStats, roleSummary, type ResolvedCard } from '../lib/stats';
 import { deckArchidektText, deckArenaText, deckCsv, deckMoxfieldText } from '../lib/exporters';
+import { playtestOnArchidekt } from '../lib/playtest';
 import { refreshUpgrades } from '../lib/deckService';
 import { nameMatches } from '../lib/scryfall';
 import { copyText, money, resolveDeck, shareOrDownload, slug } from '../lib/util';
 import type { Board, Bracket, Card, Deck, DeckCard, DeckVersion } from '../lib/types';
 import { BarChart, CardImage, CardSearch, ManaCost, Modal, useToast } from '../components/ui';
 
-const ARCHIDEKT_URL = 'https://archidekt.com/';
 
 export default function DeckPage() {
   const { id = '' } = useParams();
@@ -181,10 +181,13 @@ export default function DeckPage() {
     }
   };
 
+  const playtest = async () => {
+    const { skipped } = await playtestOnArchidekt(resolved);
+    toast.show(skipped.length ? `Opened Archidekt playtest (left out: ${skipped.join(', ')})` : 'Opened in Archidekt playtest');
+  };
   const exportArchidekt = async () => {
     await copyText(deckArchidektText(resolved));
-    toast.show('Copied! In Archidekt: New deck → Import → paste, then open Playtest.');
-    window.open(ARCHIDEKT_URL, '_blank', 'noopener');
+    toast.show('Copied for Archidekt (New deck → Import → paste)');
   };
   const exportMoxfield = async () => {
     await copyText(deckMoxfieldText(resolved));
@@ -242,7 +245,7 @@ export default function DeckPage() {
           <Link className="button" to={`/deck/${id}/primer`}>
             📄 Primer
           </Link>
-          <button className="primary" onClick={exportArchidekt}>
+          <button className="primary" onClick={playtest}>
             ▶ Playtest on Archidekt
           </button>
         </div>
@@ -409,7 +412,7 @@ export default function DeckPage() {
 
           <section className="panel stack">
             <h3>Export</h3>
-            <button onClick={exportArchidekt}>Copy for Archidekt (playtest)</button>
+            <button onClick={exportArchidekt}>Copy for Archidekt</button>
             <button onClick={exportMoxfield}>Copy for Moxfield</button>
             <button onClick={exportArena}>Copy for MTG Arena</button>
             {stats.notOnArena.length > 0 && <p className="muted small">Not on Arena: {stats.notOnArena.slice(0, 8).join(', ')}{stats.notOnArena.length > 8 ? '…' : ''}</p>}
