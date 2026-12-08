@@ -36,6 +36,17 @@ The app is a single **installable web app (PWA)**. The same build runs as the ph
    Brackets 1–2 allow none and bracket 3 allows up to three. Mass land denial and extra-turn
    cards are blocked below bracket 4. Known two-card combos are kept apart.
 
+### Accounts & sharing
+
+* **Share a deck:** open a deck, choose **🔗 Share**, and copy the link. This link carries the
+  deck inside it, so it works for anyone with no account or server. Visitors see the list,
+  mana curve and bracket, can copy it for Archidekt, Moxfield or Arena, or save it to their
+  own decks.
+* **Accounts (optional):** username sign-up with email verification, Google/Apple sign-in,
+  short share links under your username, private cloud backup and account deletion. They use
+  a free Supabase project. Setup and the privacy design are in **[docs/ACCOUNTS.md](docs/ACCOUNTS.md)**.
+  Database security tests live in `supabase/tests`.
+
 ## Running it
 
 ```bash
@@ -58,8 +69,11 @@ relative paths and hash routing, so it also works on Netlify, Vercel or any stat
 
 ## Data & privacy
 
-* Everything is stored **on your device** (IndexedDB). There is no account and no server.
-* To move data between the phone and the website, use *Export → Download backup / Restore backup*.
+* Everything is stored **on your device** (IndexedDB). Accounts are optional.
+* To move data between the phone and the website, use *Export → Download backup / Restore backup*,
+  or the cloud backup on the Account page (if accounts are set up).
+* With accounts, emails and passwords stay in Supabase's private `auth` schema. Only usernames
+  are public. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
 * Network calls go to `api.scryfall.com` (card data), `cards.scryfall.io` and `svgs.scryfall.io`
   (images), and to jsDelivr/tessdata, which serve the OCR engine and its English language data
   (downloaded once, then cached).
@@ -94,8 +108,7 @@ tests/            Vitest unit tests
   against Scryfall art for faster, more robust recognition.
 * **Combo detection** uses a short built-in list. The full database is at
   [Commander Spellbook](https://commanderspellbook.com/), which could be integrated next.
-* **Sync** between devices is a manual backup/restore. Real accounts would need a small backend
-  (e.g. Supabase or Firebase).
+* **Sync:** cloud backup is a manual save/restore (latest save wins), not live sync.
 * **Native app:** the PWA can be wrapped with Capacitor for App Store / Play Store builds when
   needed.
 * **Card data source:** card data and images come from Scryfall. Please follow their

@@ -1,6 +1,6 @@
 // Minimal offline support: cache the app shell and Scryfall card images.
 // API responses are not cached here (they are stored in IndexedDB by the app).
-const SHELL = 'deckbuilder-shell-v1';
+const SHELL = 'deckbuilder-shell-v2';
 const IMAGES = 'deckbuilder-images-v1';
 
 self.addEventListener('install', (event) => {

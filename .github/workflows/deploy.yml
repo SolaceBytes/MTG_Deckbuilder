@@ -22,15 +22,38 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # Optional: accounts & short share links (see docs/ACCOUNTS.md).
+          # Repository *variables* (not secrets): the anon key is public by design.
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          VITE_AUTH_PROVIDERS: ${{ vars.AUTH_PROVIDERS }}
+          VITE_USERNAME_LOGIN: ${{ vars.USERNAME_LOGIN }}
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
         with:
           path: dist
 
+  db-security-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/test-db.sh
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+
   deploy:
     # Publish only from the repository's default branch (whatever it is named).
     if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
-    needs: build
+    needs: [build, db-security-tests]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

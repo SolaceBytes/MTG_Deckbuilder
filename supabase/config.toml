@@ -1,0 +1,4 @@
+# Used by the Supabase CLI (`supabase link`, `supabase db push`, `supabase functions deploy`).
+[functions.username-login]
+# Callers send the public anon key; the function does its own checks.
+verify_jwt = true

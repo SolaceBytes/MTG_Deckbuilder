@@ -9,6 +9,7 @@ import type { SwapContext, SwapOption } from '../lib/swaps';
 import { CardMenu, type MenuItem } from '../components/CardMenu';
 import { SwapModal } from '../components/SwapModal';
 import { HistoryModal } from '../components/HistoryModal';
+import { ShareModal } from '../components/ShareModal';
 import { deckStats, roleSummary, type ResolvedCard } from '../lib/stats';
 import { deckArchidektText, deckArenaText, deckCsv, deckMoxfieldText } from '../lib/exporters';
 import { refreshUpgrades } from '../lib/deckService';
@@ -32,6 +33,7 @@ export default function DeckPage() {
   const [upgradeErr, setUpgradeErr] = useState('');
   const [swapCtx, setSwapCtx] = useState<SwapContext | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const history = useLiveQuery(() => deckHistory(id), [id]) ?? [];
 
   useEffect(() => {
@@ -236,6 +238,7 @@ export default function DeckPage() {
             ↶ Undo
           </button>
           <button onClick={() => setHistoryOpen(true)}>🕘 History ({history.length})</button>
+          <button onClick={() => setShareOpen(true)}>🔗 Share</button>
           <Link className="button" to={`/deck/${id}/primer`}>
             📄 Primer
           </Link>
@@ -456,6 +459,7 @@ export default function DeckPage() {
           </div>
         )}
       </Modal>
+      <ShareModal deck={deck} open={shareOpen} onClose={() => setShareOpen(false)} />
       <SwapModal ctx={swapCtx} pool={owned} ownedNames={ownedNames} onSwap={doSwap} onClose={() => setSwapCtx(null)} />
       <HistoryModal
         deck={deck}
