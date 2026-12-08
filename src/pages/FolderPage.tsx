@@ -5,6 +5,7 @@ import { addToFolder, db, deleteFolder } from '../lib/db';
 import { CardImage, CardSearch, ManaCost, Modal, useToast } from '../components/ui';
 import { ImportListForm } from '../components/ImportListForm';
 import type { CollectionEntry, Condition } from '../lib/types';
+import { nameMatches } from '../lib/scryfall';
 
 type Sort = 'name' | 'added' | 'cmc' | 'price';
 
@@ -29,7 +30,7 @@ export default function FolderPage() {
   const byId = new Map(cards.filter(Boolean).map((c) => [c!.id, c!]));
   const rows = entries
     .map((e) => ({ e, c: byId.get(e.cardId)! }))
-    .filter((r) => r.c && (!filter || r.c.name.toLowerCase().includes(filter.toLowerCase()) || r.c.type_line.toLowerCase().includes(filter.toLowerCase())))
+    .filter((r) => r.c && (!filter || nameMatches(r.c.name, filter) || r.c.type_line.toLowerCase().includes(filter.toLowerCase())))
     .sort((a, b) =>
       sort === 'name'
         ? a.c.name.localeCompare(b.c.name)

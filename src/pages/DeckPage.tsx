@@ -7,6 +7,7 @@ import { ROLE_LABEL, THEMES, primaryRole } from '../lib/analysis';
 import { deckStats, roleSummary, type ResolvedCard } from '../lib/stats';
 import { deckArchidektText, deckArenaText, deckCsv, deckMoxfieldText } from '../lib/exporters';
 import { refreshUpgrades } from '../lib/deckService';
+import { nameMatches } from '../lib/scryfall';
 import { copyText, money, resolveDeck, shareOrDownload, slug } from '../lib/util';
 import type { Board, Bracket, Card, Deck, DeckCard } from '../lib/types';
 import { BarChart, CardImage, CardSearch, ManaCost, Modal, useToast } from '../components/ui';
@@ -123,7 +124,7 @@ export default function DeckPage() {
   const localMatches =
     localQ.trim().length >= 2
       ? owned
-          .filter((o) => o.card.name.toLowerCase().includes(localQ.toLowerCase()))
+          .filter((o) => nameMatches(o.card.name, localQ))
           .filter((o) => !identity || o.card.color_identity.every((c) => identity.includes(c)))
           .slice(0, 12)
       : [];

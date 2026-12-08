@@ -14,29 +14,36 @@ export function ImportListForm({ folderId: initial, onDone }: { folderId?: strin
   const run = async () => {
     const fid = folderId || (await ensureDefaultFolder()).id;
     const lines = parseCardList(csvToList(text));
-    if (!lines.length) return;
+    if (!lines.length) return setStatus('No cards found in that text/file.');
     setBusy(true);
     setStatus(`Looking up ${lines.length} cards…`);
     try {
-      const ids = lines.map((l) =>
-        l.set && l.collector_number ? { set: l.set, collector_number: l.collector_number } : l.set ? { name: l.name, set: l.set } : { name: l.name },
+      const ids: scryfall.Identifier[] = lines.map((l) =>
+        l.set && l.collector_number
+          ? { set: l.set, collector_number: l.collector_number, fallbackName: l.name }
+          : l.set
+            ? { name: l.name, set: l.set }
+            : { name: l.name },
       );
-      const { found, notFound } = await scryfall.collection(ids);
+      const { cards, errors } = await scryfall.lookupMany(ids, (done, total) =>
+        setStatus(`Looking up cards… ${done}/${total}`),
+      );
       let added = 0;
-      for (const line of lines) {
-        const card = found.find((c) =>
-          line.set && line.collector_number
-            ? c.set === line.set && c.collector_number === line.collector_number
-            : sameName(c.name, line.name) && (!line.set || c.set === line.set),
-        );
-        if (!card) continue;
-        await addToFolder(card, fid, line.quantity, line.foil);
-        added += line.quantity;
+      const missing: string[] = [];
+      for (let i = 0; i < lines.length; i++) {
+        const card = cards[i];
+        if (!card) {
+          missing.push(lines[i].name);
+          continue;
+        }
+        await addToFolder(card, fid, lines[i].quantity, lines[i].foil);
+        added += lines[i].quantity;
       }
-      setStatus(
-        `Added ${added} cards.` + (notFound.length ? ` Not found: ${notFound.map((n) => n.name ?? `${n.set} ${n.collector_number}`).join(', ')}` : ''),
-      );
-      if (!notFound.length) setTimeout(() => onDone?.(), 900);
+      const parts = [`Added ${added} cards.`];
+      if (missing.length) parts.push(`Not found (${missing.length}): ${missing.slice(0, 30).join(', ')}${missing.length > 30 ? '…' : ''}`);
+      if (errors.length) parts.push(`${errors[0]} The cards that were found are saved; re-import just the ones listed as not found.`);
+      setStatus(parts.join(' '));
+      if (!missing.length && !errors.length) setTimeout(() => onDone?.(), 900);
     } catch (e) {
       setStatus((e as Error).message);
     } finally {
@@ -71,9 +78,3 @@ export function ImportListForm({ folderId: initial, onDone }: { folderId?: strin
     </div>
   );
 }
-
-const sameName = (a: string, b: string) => {
-  const x = a.toLowerCase();
-  const y = b.toLowerCase();
-  return x === y || x.split(' // ')[0] === y;
-};

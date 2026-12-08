@@ -197,6 +197,7 @@ export function parseCardList(text: string): ParsedLine[] {
 
 /** If the text looks like a CSV with Count/Quantity + Name columns, convert it to "N Name (SET) num" lines. */
 export function csvToList(text: string): string {
+  text = text.replace(/^\uFEFF/, ''); // byte-order mark added by Excel & co.
   const first = text.split(/\r?\n/, 1)[0] ?? '';
   if (!/,/.test(first) || !/name/i.test(first)) return text;
   const rows = parseCsv(text);

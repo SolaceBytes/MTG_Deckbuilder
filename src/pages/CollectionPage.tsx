@@ -5,6 +5,7 @@ import { createFolder, db } from '../lib/db';
 import { CardImage, Modal } from '../components/ui';
 import { ImportListForm } from '../components/ImportListForm';
 import { money } from '../lib/util';
+import { nameMatches } from '../lib/scryfall';
 
 export default function CollectionPage() {
   const folders = useLiveQuery(() => db.folders.orderBy('createdAt').toArray(), []) ?? [];
@@ -31,7 +32,7 @@ export default function CollectionPage() {
     q.trim().length >= 2
       ? entries
           .map((e) => ({ e, c: byId.get(e.cardId) }))
-          .filter(({ c }) => c && c.name.toLowerCase().includes(q.toLowerCase()))
+          .filter(({ c }) => c && nameMatches(c.name, q))
           .slice(0, 60)
       : [];
 

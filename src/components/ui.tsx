@@ -118,7 +118,12 @@ export function CardSearch({
     }
     const t = setTimeout(async () => {
       try {
-        if (filter) setCards((await scryfall.search(`${filter} name:"${q.replace(/"/g, '')}"`)).slice(0, 12));
+        if (filter) {
+          // "A // B" → match either face name.
+          const faces = scryfall.faceNames(q.replace(/"/g, '')).filter((f) => f.length >= 2);
+          const names = faces.map((f) => `name:"${f}"`).join(' OR ');
+          setCards(faces.length ? (await scryfall.search(`${filter} (${names})`)).slice(0, 12) : []);
+        }
         else setNames(await scryfall.autocomplete(q));
       } catch (e) {
         setErr((e as Error).message);
