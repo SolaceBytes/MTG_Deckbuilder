@@ -2,7 +2,6 @@ name: Test and deploy website
 
 on:
   push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -24,12 +23,13 @@ jobs:
       - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
         with:
           path: dist
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    # Publish only from the repository's default branch (whatever it is named).
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
     needs: build
     runs-on: ubuntu-latest
     environment:

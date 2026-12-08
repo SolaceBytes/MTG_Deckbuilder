@@ -50,8 +50,10 @@ tunnel such as `npx localtunnel --port 5173`.
 
 ### Website
 
-`.github/workflows/deploy.yml` runs the tests and publishes `dist/` to GitHub Pages on every push
-to `main`. To turn it on, go to *Settings → Pages → Source: GitHub Actions*. The build uses
+`.github/workflows/deploy.yml` runs the tests and publishes the built site (`dist/`) to GitHub Pages
+on every push to the repository's default branch. **In *Settings → Pages*, set Source to
+"GitHub Actions".** Don't use "Deploy from a branch": that serves the unbuilt source files, which
+shows a blank page. The build uses
 relative paths and hash routing, so it also works on Netlify, Vercel or any static host.
 
 ## Data & privacy
