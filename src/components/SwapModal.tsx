@@ -1,3 +1,4 @@
+import { CardName } from './HoverPreview';
 import { useEffect, useState } from 'react';
 import type { PoolCard } from '../lib/deckBuilder';
 import { jobOf, outsideSwaps, ownedSwaps, type SwapContext, type SwapOption } from '../lib/swaps';
@@ -44,7 +45,7 @@ export function SwapModal({
       </div>
       <div className="stack">
         <strong>
-          {o.card.name} <ManaCost cost={o.card.mana_cost} />
+          <CardName card={o.card} /> <ManaCost cost={o.card.mana_cost} />
         </strong>
         <span className="muted small">
           {o.reason}

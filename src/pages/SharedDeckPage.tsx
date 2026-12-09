@@ -12,6 +12,7 @@ import { deckStats, syntheticBasic, type ResolvedCard } from '../lib/stats';
 import { deckArchidektText, deckArenaText, deckMoxfieldText } from '../lib/exporters';
 import * as scryfall from '../lib/scryfall';
 import { playtestOnArchidekt } from '../lib/playtest';
+import { CardName } from '../components/HoverPreview';
 import { cloudEnabled } from '../lib/supabase';
 import { copyText, money } from '../lib/util';
 import { BarChart, CardImage, ManaCost, Modal, useToast } from '../components/ui';
@@ -168,9 +169,7 @@ export default function SharedDeckPage() {
                   {list.map((c) => (
                     <li key={c.name} className="deck-line">
                       <span className="qty-col">{c.quantity}</span>
-                      <button className="link" onClick={() => setPreview(c.card)}>
-                        {c.name}
-                      </button>
+                      <CardName card={c.card} onClick={() => setPreview(c.card)} />
                       {owned.has(c.name) && <span className="tag ok" title="In your collection">✓</span>}
                       <ManaCost cost={c.card.mana_cost} />
                     </li>

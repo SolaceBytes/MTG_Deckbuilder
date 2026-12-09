@@ -93,6 +93,8 @@ export interface Deck {
   upgrades?: UpgradeSuggestion[];
   themes?: string[];
   notes?: string;
+  /** The theme the deck was built or updated from in the descriptive deck builder. */
+  description?: string;
   createdAt: number;
   updatedAt: number;
   generated?: boolean;

@@ -12,6 +12,7 @@ import ExportPage from './pages/ExportPage';
 import AccountPage from './pages/AccountPage';
 import SharedDeckPage from './pages/SharedDeckPage';
 import { useAuth } from './components/AuthProvider';
+import { HoverPreviewLayer } from './components/HoverPreview';
 import { cloudEnabled } from './lib/supabase';
 
 const NAV = [
@@ -44,6 +45,10 @@ export default function App() {
   useEffect(() => {
     ensureDefaultFolder();
   }, []);
+  // Start each page at the top.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
 
   return (
     <div className="app">
@@ -81,6 +86,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/collection" replace />} />
         </Routes>
       </main>
+      <HoverPreviewLayer />
       <nav className="tabbar">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to}>

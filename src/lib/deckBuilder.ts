@@ -28,6 +28,12 @@ export interface BuildOptions {
   assumeBasics?: boolean;
   /** Override detected themes (theme ids from THEMES). */
   themeIds?: string[];
+  /** Override the creature type the commander cares about. */
+  tribe?: string;
+  /** Extra score per card (the descriptive builder uses it to put on-theme cards first). */
+  bonus?: (c: Card) => number;
+  /** Cards to leave out entirely. */
+  exclude?: (c: Card) => boolean;
 }
 
 export interface ScoredCard {
@@ -102,13 +108,18 @@ export function buildDeck(commander: Card, pool: PoolCard[], opts: BuildOptions 
   const themes = opts.themeIds?.length
     ? THEMES.filter((t) => opts.themeIds!.includes(t.id))
     : detectThemes(commander);
-  const tribe = detectTribe(commander);
+  const tribe = opts.tribe ?? detectTribe(commander);
   const warnings: string[] = [];
   const targets = ROLE_TARGETS[bracket];
   const maxGC = BRACKETS[bracket].maxGameChangers;
 
   const scored = eligiblePool(pool, commander, bracket)
-    .map((c) => scoreCard(c, themes, tribe, bracket))
+    .filter((c) => !opts.exclude?.(c))
+    .map((c) => {
+      const s = scoreCard(c, themes, tribe, bracket);
+      if (opts.bonus) s.score = Math.round((s.score + opts.bonus(c)) * 100) / 100;
+      return s;
+    })
     .sort((a, b) => b.score - a.score);
 
   const chosen: ScoredCard[] = [];

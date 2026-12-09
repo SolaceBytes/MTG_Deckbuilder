@@ -1,48 +1,52 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { createFolder, db } from '../lib/db';
-import { CardImage, Modal } from '../components/ui';
+import { addToFolder, createFolder, db } from '../lib/db';
+import { CardImage, FolderSelect, Modal, useToast } from '../components/ui';
 import { ImportListForm } from '../components/ImportListForm';
+import { BrowserToolbar, CardBrowser, usePrefs } from '../components/CardBrowser';
+import { EntryModal } from '../components/EntryModal';
+import { quickAddMessage, quickAddToFolder } from '../lib/collectionAdd';
+import { itemPrice, type ViewItem } from '../lib/cardView';
 import { money } from '../lib/util';
-import { nameMatches } from '../lib/scryfall';
 
 export default function CollectionPage() {
+  const toast = useToast();
   const folders = useLiveQuery(() => db.folders.orderBy('createdAt').toArray(), []) ?? [];
   const entries = useLiveQuery(() => db.entries.toArray(), []) ?? [];
   const cards = useLiveQuery(() => db.cards.toArray(), []) ?? [];
-  const [q, setQ] = useState('');
   const [importOpen, setImportOpen] = useState(false);
+  const [prefs, setPrefs] = usePrefs('collection-all', { view: 'text', group: 'folder', sort: 'name' });
+  const [filter, setFilter] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [target, setTarget] = useState('');
+  useEffect(() => {
+    if (!target && folders[0]) setTarget(folders[0].id);
+  }, [folders, target]);
 
-  const byId = new Map(cards.map((c) => [c.id, c]));
-  const folderStats = (id: string) => {
-    const es = entries.filter((e) => e.folderId === id);
-    const count = es.reduce((t, e) => t + e.quantity, 0);
-    const value = es.reduce((t, e) => {
-      const c = byId.get(e.cardId);
-      return t + Number((e.foil ? c?.prices?.usd_foil : c?.prices?.usd) ?? c?.prices?.usd ?? 0) * e.quantity;
-    }, 0);
-    const cover = es.map((e) => byId.get(e.cardId)).find(Boolean);
-    return { count, value, cover };
+  const items = useMemo<ViewItem[]>(() => {
+    const byId = new Map(cards.map((c) => [c.id, c]));
+    const folderName = new Map(folders.map((f) => [f.id, f.name]));
+    return entries
+      .filter((e) => byId.has(e.cardId))
+      .map((e) => ({ key: e.id, card: byId.get(e.cardId)!, quantity: e.quantity, foil: e.foil, addedAt: e.addedAt, folder: folderName.get(e.folderId) }));
+  }, [entries, cards, folders]);
+
+  const folderStats = (name: string) => {
+    const es = items.filter((i) => i.folder === name);
+    return { count: es.reduce((t, i) => t + i.quantity, 0), value: es.reduce((t, i) => t + itemPrice(i), 0), cover: es[0]?.card };
   };
-  const total = entries.reduce((t, e) => t + e.quantity, 0);
-  const unique = new Set(entries.map((e) => byId.get(e.cardId)?.oracle_id)).size;
-
-  const matches =
-    q.trim().length >= 2
-      ? entries
-          .map((e) => ({ e, c: byId.get(e.cardId) }))
-          .filter(({ c }) => c && nameMatches(c.name, q))
-          .slice(0, 60)
-      : [];
+  const total = items.reduce((t, i) => t + i.quantity, 0);
+  const value = items.reduce((t, i) => t + itemPrice(i), 0);
+  const unique = new Set(items.map((i) => i.card.oracle_id)).size;
 
   return (
-    <div className="page">
+    <div className="page wide">
       <div className="page-head">
         <div>
           <h1>Collection</h1>
           <p className="muted">
-            {total} cards · {unique} unique · {folders.length} folders
+            {total} cards · {unique} unique · {folders.length} folders{value ? ` · ${money(value)}` : ''}
           </p>
         </div>
         <div className="row">
@@ -61,24 +65,9 @@ export default function CollectionPage() {
         </div>
       </div>
 
-      <input type="search" placeholder="Find a card in your collection…" value={q} onChange={(e) => setQ(e.target.value)} />
-      {matches.length > 0 && (
-        <ul className="list">
-          {matches.map(({ e, c }) => (
-            <li key={e.id}>
-              <Link to={`/folder/${e.folderId}`}>
-                {e.quantity}× {c!.name} <span className="muted">({c!.set.toUpperCase()})</span>
-                {e.foil && <span className="tag">foil</span>} —{' '}
-                <span className="muted">{folders.find((f) => f.id === e.folderId)?.name}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
       <div className="grid folders">
         {folders.map((f) => {
-          const s = folderStats(f.id);
+          const s = folderStats(f.name);
           return (
             <Link key={f.id} to={`/folder/${f.id}`} className="folder-card">
               <CardImage card={s.cover} size="small" />
@@ -93,9 +82,45 @@ export default function CollectionPage() {
         })}
       </div>
 
+      <h2>All cards</h2>
+      <BrowserToolbar
+        prefs={prefs}
+        onPrefs={setPrefs}
+        groups={['folder', 'type', 'color', 'cmc', 'rarity', 'set', 'none']}
+        sorts={['name', 'added', 'cmc', 'price', 'rarity']}
+        filter={filter}
+        onFilter={setFilter}
+        addPlaceholder="Search a card to add…"
+        onAdd={async (c) => {
+          if (!target) return;
+          await addToFolder(c, target);
+          toast.show(`Added ${c.name} to ${folders.find((f) => f.id === target)?.name}`);
+        }}
+        onQuickAdd={async (text) => {
+          if (target) toast.show(quickAddMessage(await quickAddToFolder(text, target)));
+        }}
+        extra={
+          <label className="tb-field">
+            <span>Add to folder</span>
+            <FolderSelect value={target} onChange={setTarget} />
+          </label>
+        }
+      />
+      <CardBrowser
+        items={items}
+        prefs={prefs}
+        filter={filter}
+        onOpen={(i) => setSelected(i.key)}
+        showFolder
+        empty="Your collection is empty. Scan cards, import a list, or add cards by name above."
+        badges={(i) => i.foil && <span className="tag">foil</span>}
+      />
+
+      <EntryModal entryId={selected} onClose={() => setSelected(null)} />
       <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Import a card list">
         <ImportListForm onDone={() => setImportOpen(false)} />
       </Modal>
+      {toast.node}
     </div>
   );
 }

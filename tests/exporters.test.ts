@@ -104,6 +104,29 @@ describe('primer', () => {
     expect(html).toContain('<table>');
     expect(html).not.toContain('<script');
   });
+
+  it('explains the goal and how to play with real cards from the list', () => {
+    const md = generatePrimer(
+      { id: 'd', name: 'Meren Recursion', format: 'commander', bracket: 2, cards: deck, createdAt: 0, updatedAt: 0 },
+      deck,
+    );
+    expect(md).toContain('**In short:**');
+    expect(md).toContain('### How the deck wins');
+    expect(md).toContain('### What each part of the deck does');
+    expect(md).toContain('### 1. Opening hand & mulligan');
+    expect(md).toContain('### 5. Using your interaction');
+    expect(md).toContain('**Sol Ring**'); // named as an early play
+    expect(md).toMatch(/Meren of Clan Nel Toth\*\* costs 4/);
+  });
+
+  it('adds "The idea" for decks built from a description', () => {
+    const md = generatePrimer(
+      { id: 'd', name: 'Elves', format: 'commander', bracket: 2, cards: deck, description: 'only elves and druids', createdAt: 0, updatedAt: 0 },
+      deck,
+    );
+    expect(md).toContain('## The idea');
+    expect(md).toContain('> only elves and druids');
+  });
 });
 
 describe('Archidekt playtest link', () => {

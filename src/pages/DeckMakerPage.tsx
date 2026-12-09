@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, ownedCards } from '../lib/db';
 import { BRACKETS } from '../lib/brackets';
@@ -8,8 +8,39 @@ import { generate, refreshUpgrades, saveGenerated } from '../lib/deckService';
 import { THEMES } from '../lib/analysis';
 import type { Bracket, Card } from '../lib/types';
 import { CardImage, CardSearch, ColorPips } from '../components/ui';
+import { DescribeBuilder } from '../components/DescribeBuilder';
+import { CardName } from '../components/HoverPreview';
 
 export default function DeckMakerPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('mode') === 'describe' ? 'describe' : 'classic';
+  return (
+    <div className="page">
+      <h1>Deck Maker</h1>
+      <div className="segmented tabs">
+        <button className={tab === 'classic' ? 'active' : ''} onClick={() => setParams({})}>
+          🎯 By commander &amp; bracket
+        </button>
+        <button className={tab === 'describe' ? 'active' : ''} onClick={() => setParams({ mode: 'describe' })}>
+          📝 Descriptive deck builder
+        </button>
+      </div>
+      {tab === 'describe' ? (
+        <>
+          <p className="muted">
+            Describe the deck you want in your own words — a setting, a story, creature types, colors. The builder puts cards that match first,
+            then works out a playstyle and adds the best supporting cards. Or have it rework one of your decks to fit.
+          </p>
+          <DescribeBuilder initialDeckId={params.get('deck') ?? undefined} />
+        </>
+      ) : (
+        <ClassicMaker />
+      )}
+    </div>
+  );
+}
+
+function ClassicMaker() {
   const nav = useNavigate();
   const folders = useLiveQuery(() => db.folders.orderBy('createdAt').toArray(), []) ?? [];
   const [bracket, setBracket] = useState<Bracket>(2);
@@ -87,8 +118,7 @@ export default function DeckMakerPage() {
   const count = (preview?.cards ?? []).reduce((t, c) => t + c.quantity, 0);
 
   return (
-    <div className="page">
-      <h1>Deck Maker</h1>
+    <div className="stack">
       <p className="muted">Build a 100-card Commander deck from the cards you own, at the power level you want.</p>
 
       <section className="panel stack">
@@ -223,7 +253,7 @@ export default function DeckMakerPage() {
                   {cards.map((c) => (
                     <li key={c.cardId + c.name}>
                       {c.quantity > 1 ? `${c.quantity} ` : ''}
-                      {c.name}
+                      {preview.scored.find((s) => s.card.name === c.name) ? <CardName card={preview.scored.find((s) => s.card.name === c.name)!.card} /> : c.name}
                       {c.missing && <span className="tag warn">not owned</span>}
                     </li>
                   ))}
