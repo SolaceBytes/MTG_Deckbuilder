@@ -8,6 +8,20 @@ export interface ResolvedCard extends DeckCard {
 
 const BASIC_COLOR: Record<string, Color | undefined> = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
 
+/** How a card name is compared with the collection: front face, case-insensitive ("Fire // Ice" → "fire"). */
+export const ownKey = (name: string) => name.split('//')[0].trim().toLowerCase();
+
+/**
+ * Sets each card's "need" mark from the collection as it is now, so a card you add to
+ * your collection later stops showing as needed. Basic lands are never marked.
+ */
+export function withOwnership(cards: ResolvedCard[], ownedKeys: Set<string>): ResolvedCard[] {
+  return cards.map((c) => {
+    const basic = c.card.id.startsWith('basic:') || /\bBasic\b.*\bLand\b/.test(c.card.type_line);
+    return { ...c, missing: basic || ownedKeys.has(ownKey(c.name)) ? undefined : true };
+  });
+}
+
 /** A stand-in Card for basic lands added by the builder without a scanned printing. */
 export function syntheticBasic(name: string): Card {
   const color = BASIC_COLOR[name];

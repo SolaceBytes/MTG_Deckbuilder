@@ -1,5 +1,5 @@
 import { db } from './db';
-import { syntheticBasic, type ResolvedCard } from './stats';
+import { ownKey, syntheticBasic, withOwnership, type ResolvedCard } from './stats';
 import type { Deck } from './types';
 
 export async function copyText(text: string): Promise<boolean> {
@@ -48,10 +48,21 @@ export async function shareOrDownload(filename: string, content: string, type = 
 
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'export';
 
-export async function resolveDeck(deck: Deck): Promise<ResolvedCard[]> {
+/** Names of every card in the collection (all folders), as ownKey()s. */
+export async function ownedKeys(): Promise<Set<string>> {
+  const ids = [...new Set((await db.entries.toArray()).filter((e) => e.quantity > 0).map((e) => e.cardId))];
+  return new Set((await db.cards.bulkGet(ids)).filter(Boolean).map((c) => ownKey(c!.name)));
+}
+
+/**
+ * The deck's cards with full card data. The "need" mark is worked out from the collection
+ * right now (pass `owned` to reuse a set you already have), not from when the card was added.
+ */
+export async function resolveDeck(deck: Deck, owned?: Set<string>): Promise<ResolvedCard[]> {
   const ids = deck.cards.map((c) => c.cardId).filter((id) => !id.startsWith('basic:'));
   const cards = new Map((await db.cards.bulkGet(ids)).filter(Boolean).map((c) => [c!.id, c!]));
-  return deck.cards.map((dc) => ({ ...dc, card: cards.get(dc.cardId) ?? syntheticBasic(dc.name) }));
+  const resolved = deck.cards.map((dc) => ({ ...dc, card: cards.get(dc.cardId) ?? syntheticBasic(dc.name) }));
+  return withOwnership(resolved, owned ?? (await ownedKeys()));
 }
 
 export const money = (n: number) => `$${n.toFixed(2)}`;

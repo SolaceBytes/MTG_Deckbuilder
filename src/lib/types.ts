@@ -73,7 +73,10 @@ export interface DeckCard {
   board: Board;
   /** Role / category label shown in the editor and exported as an Archidekt category. */
   category?: string;
-  /** True when the card is not in the collection (e.g. a chosen commander you don't own). */
+  /**
+   * Whether the card was in the collection when it was added. Only a snapshot: what the app
+   * shows is worked out live from the collection (see withOwnership in lib/stats.ts).
+   */
   missing?: boolean;
 }
 

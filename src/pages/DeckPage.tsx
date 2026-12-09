@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, ownedCards, uid, type OwnedCard } from '../lib/db';
+import { db, ownedCards, uid } from '../lib/db';
 import { BRACKETS } from '../lib/brackets';
 import { ROLE_LABEL, THEMES, detectThemes, detectTribe, primaryRole } from '../lib/analysis';
 import { deckHistory, saveDeck, undoLast } from '../lib/history';
@@ -10,7 +10,7 @@ import { CardMenu, type MenuItem } from '../components/CardMenu';
 import { SwapModal } from '../components/SwapModal';
 import { HistoryModal } from '../components/HistoryModal';
 import { ShareModal } from '../components/ShareModal';
-import { deckStats, roleSummary, type ResolvedCard } from '../lib/stats';
+import { deckStats, ownKey, roleSummary, type ResolvedCard } from '../lib/stats';
 import { deckArchidektText, deckArenaText, deckCsv, deckMoxfieldText } from '../lib/exporters';
 import { playtestOnArchidekt } from '../lib/playtest';
 import { refreshUpgrades } from '../lib/deckService';
@@ -30,7 +30,6 @@ export default function DeckPage() {
   const toast = useToast();
   const deck = useLiveQuery(() => db.decks.get(id), [id]);
   const [resolved, setResolved] = useState<ResolvedCard[]>([]);
-  const [owned, setOwned] = useState<OwnedCard[]>([]);
   const [preview, setPreview] = useState<Card | null>(null);
   const [filter, setFilter] = useState('');
   const [prefs, setPrefs] = usePrefs('deck', { view: 'stacks', group: 'category', sort: 'cmc' });
@@ -41,12 +40,14 @@ export default function DeckPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const history = useLiveQuery(() => deckHistory(id), [id]) ?? [];
 
+  // Live: updates whenever cards are added to or removed from the collection.
+  const ownedLive = useLiveQuery(() => ownedCards(), []);
+  const owned = useMemo(() => ownedLive ?? [], [ownedLive]);
+  const ownedSet = useMemo(() => (ownedLive ? new Set(ownedLive.map((o) => ownKey(o.card.name))) : undefined), [ownedLive]);
+
   useEffect(() => {
-    if (deck) resolveDeck(deck).then(setResolved);
-  }, [deck]);
-  useEffect(() => {
-    ownedCards().then(setOwned);
-  }, []);
+    if (deck && ownedSet) resolveDeck(deck, ownedSet).then(setResolved);
+  }, [deck, ownedSet]);
 
   const stats = useMemo(() => deckStats(resolved), [resolved]);
   const ownedNames = useMemo(() => new Set(owned.map((o) => o.card.name)), [owned]);
